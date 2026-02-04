@@ -1,134 +1,198 @@
-# TeacherHub 개발자 가이드 (Technical Wiki)
+# TeacherHub
 
-## 1. 프로젝트 개요
-**TeacherHub**는 특정 강사(또는 키워드)에 대한 커뮤니티 반응을 실시간으로 수집하고, 감성 분석을 통해 평판을 모니터링하는 **마이크로서비스 기반 대시보드 시스템**입니다. 
-네이버 카페와 같은 커뮤니티 사이트에서 게시글을 크롤링하고, 이를 분석하여 긍정/부정 여부를 판단한 뒤, 웹 대시보드를 통해 시각화된 통계 정보를 제공합니다.
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
+  <img src="https://img.shields.io/badge/status-Active-success.svg" alt="Status">
+</p>
+
+> **공무원 학원 강사 평판 분석 시스템**
+
+TeacherHub는 디시인사이드 공무원 갤러리에서 강사 관련 게시글을 크롤링하여 감성 분석을 수행하고, 일별/주별/월별 통계를 제공하는 플랫폼입니다.
 
 ---
 
-## 2. 시스템 아키텍처
-본 프로젝트는 **Docker Compose**를 사용하여 4개의 컨테이너 서비스로 구성된 마이크로서비스 아키텍처를 따르고 있습니다.
+## 목차
 
-### 아키텍처 다이어그램
-```mermaid
-graph TD
-    User["사용자 (Web Browser)"] -->|HTTP :3001| Frontend["Frontend (React)"]
-    Frontend -->|API Req :8081| Backend["Backend (Spring Boot)"]
-    Backend -->|SQL| DB[("PostgreSQL")]
-    Crawler["AI-Crawler (Python)"] -->|Insert Data| DB
-    Crawler -->|Scraping| TargetSite["Naver Cafe (Mobile)"]
+| 섹션 | 설명 |
+|------|------|
+| [1. 프로젝트 개요](./1.-Project-Overview) | 비전, 목표, 핵심 가치 |
+| [2. 아키텍처](./2.-Architecture) | 시스템 구조, 기술 스택 |
+| [3. 도메인 모델](./3.-Domain-Model) | 엔티티, ER 다이어그램 |
+| [4. API 명세](./4.-API-Specification) | REST API 문서 |
+| [5. 개발 가이드](./5.-Development-Guide) | 환경 설정, 컨벤션 |
+| [6. 배포](./6.-Deployment) | CI/CD, 인프라 |
+
+---
+
+## 핵심 기능
+
+### 데이터 수집
+| 기능 | 설명 |
+|------|------|
+| **웹 크롤링** | 디시인사이드 공무원 갤러리 게시글 수집 |
+| **강사 언급 추출** | 등록된 강사명 기반 언급 탐지 |
+| **감성 분석** | 긍정/부정/중립 분류 |
+| **일일 리포트** | 일별 집계 데이터 생성 |
+
+### 분석 대시보드
+| 기능 | 설명 |
+|------|------|
+| **기간별 조회** | 일별/주별/월별 통계 조회 |
+| **강사 랭킹** | 언급량, 긍정도 기준 순위 |
+| **트렌드 분석** | 시간에 따른 평판 변화 추적 |
+
+---
+
+## 시스템 구조
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        Client Layer                         │
+├─────────────────────────────────────────────────────────────┤
+│                    React Dashboard                          │
+│                   (Material UI)                             │
+├─────────────────────────────────────────────────────────────┤
+│                      Backend (Spring Boot)                  │
+├──────────────────────┬──────────────────────────────────────┤
+│   /api/v2/reports/*  │         /api/teachers/*              │
+│   Period Reports     │         Teacher Management           │
+├──────────────────────┴──────────────────────────────────────┤
+│                     Data Layer                              │
+├─────────────────────────┬───────────────────────────────────┤
+│     PostgreSQL          │       AI Crawler (Python)         │
+│     (daily_reports)     │       (Playwright + TextBlob)     │
+└─────────────────────────┴───────────────────────────────────┘
 ```
 
-### 서비스 구성 요소
-| 서비스명 | 기술 스택 | 역할 | Docker 서비스명 | 포트 (Host:Container) |
-|---|---|---|---|---|
-| **Frontend** | React, Material-UI, Chart.js, Nginx(Base image) | 사용자 대시보드 UI 제공, 통계 시각화 | `frontend` | 3001:3000 |
-| **Backend** | Java 17, Spring Boot 3.x, JPA | API 서버, DB 데이터 조회 및 집계 | `backend` | 8081:8080 |
-| **Data Store** | PostgreSQL 15 | 수집된 데이터 및 분석 결과 저장 | `db` | 5432:5432 |
-| **AI-Crawler** | Python 3.10, Playwright, Pandas, TextBlob | 웹 크롤링, 감성 분석, DB 적재 | `ai-crawler` | N/A |
+---
+
+## 기술 스택
+
+### Backend
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| Java | 17+ | 런타임 |
+| Spring Boot | 3.2+ | Web Framework |
+| Spring Data JPA | - | ORM |
+| PostgreSQL | 15+ | Database |
+
+### Frontend
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| React | 18+ | UI Framework |
+| Material UI | 5+ | Component Library |
+| Axios | 1+ | HTTP Client |
+
+### AI Crawler
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| Python | 3.10+ | 런타임 |
+| Playwright | 1.40+ | 웹 크롤링 |
+| TextBlob | 0.18+ | 감성 분석 |
+| SQLAlchemy | 2.0+ | ORM |
+
+### Infrastructure
+| 기술 | 용도 |
+|------|------|
+| Docker | 컨테이너화 |
+| Docker Compose | 로컬/운영 환경 |
+| GitHub Actions | CI/CD |
+| OrbStack | MacBook 운영 환경 |
 
 ---
 
-## 3. 상세 구현 내용
-
-### 3.1. AI-Crawler (데이터 수집 및 분석)
-*   **위치**: `ai-crawler/`
-*   **핵심 기술**:
-    *   **Playwright**: 동적 웹 페이지 크롤링을 위해 사용. 네이버 카페의 PC 버전은 iframe 구조가 복잡하고 봇 탐지가 심해, **모바일 웹(`m.cafe.naver.com`)**을 타겟으로 하여 안정성을 확보함.
-    *   **User-Agent Rotaion**: 모바일 기기(Android) User-Agent를 사용하여 봇 탐지 회피.
-    *   **Sentiment Analysis**: `TextBlob` 라이브러리를 이용한 Rule-based(키워드 기반) 감성 분석 샘플 구현. (향후 KoELECTRA 등 딥러닝 모델로 고도화 가능)
-*   **주요 로직**:
-    1.  환경변수(`NAVER_ID`, `NAVER_PW`)를 통한 네이버 자동 로그인 (Clipboard Copy-Paste 방식 우회 적용).
-    2.  모바일 검색 페이지(`https://m.cafe.naver.com/.../search`) 직접 접근.
-    3.  게시글 목록 파싱 (제목, 링크, 날짜, 댓글 수).
-    4.  상세 페이지 이동 및 본문 크롤링.
-    5.  PostgreSQL DB (`reputation_data` 테이블)에 결과 Upsert/Insert.
-    6.  주기적 실행 (Schedule Loop, 현재 60초 간격).
-
-### 3.2. Backend (API 서버)
-*   **위치**: `backend/`
-*   **핵심 기술**: Spring Boot, Spring Data JPA, Lombok.
-*   **주요 API 엔드포인트**:
-    *   `GET /api/reputation`: 전체 수집 데이터 목록 조회 (최신순).
-    *   `GET /api/reputation/stats?keyword={keyword}`: 특정 키워드에 대한 통계 정보 제공.
-        *   총 게시글 수 (`countByKeyword`)
-        *   총 댓글 수 (`countTotalCommentsByKeyword`)
-        *   최근 1년 월별 게시글 수 집계 (`findMonthlyStats` - JPQL Aggregation)
-*   **데이터 모델 (`ReputationData`)**:
-    *   `id`: PK
-    *   `keyword`: 검색 키워드
-    *   `title`, `content`: 게시글 정보
-    *   `sentiment`, `score`: 감성 분석 결과
-    *   `post_date`: 실제 게시글 작성일
-    *   `created_at`: 수집(DB 적재) 일시
-
-### 3.3. Frontend (대시보드)
-*   **위치**: `frontend/`
-*   **핵심 기술**: React, Axios, Material-UI (MUI), Chart.js (`react-chartjs-2`).
-*   **주요 기능**:
-    *   **실시간 모니터링**: `setInterval`을 이용해 10초마다 데이터 폴링 및 화면 갱신.
-    *   **통계 시각화**: `ReputationStats` 컴포넌트에서 월별 게시글 추이를 막대그래프로 표현.
-    *   **반응형 리스트**: 수집된 게시글을 감성 상태(Color Chip)와 함께 리스트로 표시.
-    *   **Docker 연동**: `REACT_APP_API_URL` 환경 변수를 통해 백엔드 API 주소를 동적으로 설정 가능.
-
-### 3.4. Database
-*   **위치**: `database/`
-*   **스키마 (`init.sql`)**:
-    ```sql
-    CREATE TABLE reputation_data (
-        id SERIAL PRIMARY KEY,
-        keyword VARCHAR(255),
-        site_name VARCHAR(255),
-        title TEXT,
-        url TEXT,
-        sentiment VARCHAR(50),
-        score DOUBLE PRECISION,
-        post_date TIMESTAMP,
-        comment_count INTEGER DEFAULT 0,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-    ```
-
----
-
-## 4. 설치 및 실행 가이드
+## 빠른 시작
 
 ### 사전 요구사항
-*   Docker & Docker Compose 설치 필수
-*   Git 설치
+- Docker & Docker Compose
+- Git
 
-### 실행 방법 
-1. **리포지토리 클론**:
-   ```bash
-   git clone https://github.com/your-repo/TeacherHub.git
-   cd TeacherHub
-   ```
+### 실행 방법
+```bash
+# 1. 저장소 클론
+git clone https://github.com/bluevlad/TeacherHub.git
+cd TeacherHub
 
-2. **환경 변수 설정**:
-   `.env` 파일을 생성하고 네이버 계정 정보 입력 (크롤링용).
-   ```bash
-   NAVER_ID=your_naver_id
-   NAVER_PW=your_naver_password
-   ```
+# 2. 서비스 시작 (개발)
+docker-compose up -d
 
-3. **서비스 실행**:
-   ```bash
-   docker-compose up -d --build
-   ```
-
-4. **접속**:
-   *   **Frontend Dashboard**: [http://localhost:3001](http://localhost:3001) (또는 설정된 호스트)
-   *   **Backend API**: [http://localhost:8081/api/reputation](http://localhost:8081/api/reputation)
-   *   **DB 접속**: Port 5432 (User: `teacher`, PW: `password`, DB: `teacherhub`)
+# 3. 접속
+# Frontend: http://localhost:3000
+# Backend API: http://localhost:8081
+```
 
 ---
 
-## 5. 트러블슈팅 및 팁
-*   **크롤러 로그인 실패**: 네이버의 Captcha 정책으로 인해 로그인이 차단될 수 있습니다. 이 경우 PC 브라우저에서 해당 계정으로 로그인하여 차단을 해제하거나, IP를 변경해야 합니다.
-*   **Frontend 'Chart.js' 오류**: Docker 빌드 시 `node_modules`가 갱신되지 않아 발생할 수 있습니다. `docker-compose up -d --build frontend`로 재빌드하거나, 컨테이너를 삭제(`docker rm -f`) 후 다시 실행하세요.
-*   **모바일/PC 크롤링 전환**: 현재 모바일 웹(`m.cafe.naver.com`) 로직이 적용되어 있습니다. PC 버전으로 변경 시 `NaverCafeCrawler` 클래스의 초기화 로직과 Selector를 수정해야 합니다.
+## 프로젝트 현황
+
+### 버전 정보
+| 버전 | 상태 | 주요 변경사항 |
+|------|------|---------------|
+| v1.0.0 | **현재** | 기간별 조회 기능 (일별/주별/월별) |
+| v0.9.0 | 완료 | 기본 대시보드, 크롤링 시스템 |
+
+### 개발 현황
+| Phase | 내용 | 상태 |
+|-------|------|------|
+| Phase 1 | 크롤링 및 감성 분석 | 완료 |
+| Phase 2 | 기간별 조회 시스템 | 완료 |
+| Phase 3 | MacBook 배포 자동화 | 완료 |
+| Phase 4 | 트렌드 차트 | 예정 |
 
 ---
 
-**작성일**: 2026-01-05
-**작성자**: TeacherHub Development Team
+## 프로젝트 구조
+
+```
+TeacherHub/
+├── backend/
+│   └── src/main/java/com/teacherhub/
+│       ├── controller/        # REST Controllers
+│       ├── dto/               # Data Transfer Objects
+│       ├── entity/            # JPA Entities
+│       ├── repository/        # Data Access Layer
+│       └── service/           # Business Logic
+├── frontend/
+│   └── src/
+│       ├── api/               # API Client
+│       ├── components/        # Reusable Components
+│       └── pages/             # Page Components
+├── ai-crawler/
+│   └── src/
+│       ├── crawlers/          # Site Crawlers
+│       └── analyzers/         # Sentiment Analysis
+├── deploy/                    # Deployment Scripts
+├── docs/                      # Documentation
+└── docker-compose.yml
+```
+
+---
+
+## 관련 링크
+
+| 링크 | 설명 |
+|------|------|
+| [GitHub Repository](https://github.com/bluevlad/TeacherHub) | 소스 코드 |
+| [Issue Tracker](https://github.com/bluevlad/TeacherHub/issues) | 버그 리포트 / 기능 요청 |
+
+---
+
+## 팀
+
+| 역할 | 담당 |
+|------|------|
+| Project Owner | bluevlad |
+| Development | Claude Code (AI Assistant) |
+
+---
+
+## 라이선스
+
+이 프로젝트는 MIT 라이선스 하에 배포됩니다.
+
+---
+
+<p align="center">
+  <sub>© 2024-2026 TeacherHub. All rights reserved.</sub>
+</p>
